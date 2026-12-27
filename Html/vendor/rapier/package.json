@@ -1,0 +1,13 @@
+{
+  "name": "rapier3d-compat-vendored",
+  "version": "0.21.0",
+  "description": "本地内置的 @dimforge/rapier3d-compat（自带内联 wasm，无裸 import），离线可用",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "rapier.mjs",
+  "module": "rapier.mjs",
+  "exports": {
+    ".": "./rapier.mjs"
+  },
+  "source": "@dimforge/rapier3d-compat@0.21.0"
+}

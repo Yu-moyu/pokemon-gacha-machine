@@ -1,0 +1,23 @@
+// 卡牌全屏视图：3D 镭射卡 + 标题 + 收进图鉴 / 关闭。样式取自 Kapian 的 page.css（.viewer 那组）。
+.viewer{position:fixed;inset:0;z-index:60;background:radial-gradient(900px 600px at 50% 40%,rgba(28,64,120,.55),transparent 70%),rgba(3,7,18,.92);backdrop-filter:blur(6px);font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#eaf5ff}
+.viewer[hidden]{display:none}
+.viewer-layer{position:fixed;inset:0}
+.viewer-top{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;pointer-events:none}
+.viewer-top>*{pointer-events:auto}
+.viewer-title{display:flex;align-items:baseline;gap:10px;min-width:0}
+.viewer-title .viewer-number{color:#7f9bb5;font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+.viewer-title h2{margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer-badge{padding:2px 9px;border-radius:999px;background:linear-gradient(90deg,#fff3a0,#ff9de3,#94f1ff);color:#1d1830;font-size:11px;font-weight:700;white-space:nowrap}
+.viewer-badge[hidden]{display:none}
+.viewer-close{width:38px;height:38px;border:1px solid rgba(140,200,255,.28);border-radius:50%;background:rgba(8,18,36,.75);color:#eaf5ff;font-size:15px;line-height:1;cursor:pointer}
+.viewer-close:hover{border-color:#6fe4ff;background:rgba(111,228,255,.18)}
+.viewer-loading{position:fixed;top:50%;left:0;right:0;z-index:3;margin:0;text-align:center;color:#9fb6cc;font-size:13px;pointer-events:none}
+.viewer-loading[hidden]{display:none}
+.viewer-hint{position:fixed;left:0;right:0;bottom:18px;z-index:3;margin:0;text-align:center;color:#8fa9c2;font-size:12px;pointer-events:none}
+.viewer-actions{position:fixed;right:26px;top:50%;transform:translateY(-50%);z-index:3}
+.viewer-save{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 20px;border:1px solid rgba(168,118,47,.7);border-radius:16px;background:linear-gradient(#fffaf0,#f1dfc0);color:#4a2f18;cursor:pointer;box-shadow:0 10px 26px rgba(40,20,6,.32);transition:transform .2s}
+.viewer-save:hover{transform:scale(1.04)}
+.viewer-save b{font-size:15px;letter-spacing:.14em;color:#a93429}
+.viewer-save span{font-size:11px;opacity:.75;white-space:nowrap}
+.viewer-save[hidden]{display:none}
+#holo-viewer .holo-card-host .pokemon-card{width:min(380px,calc(100vw - 64px),calc((100vh - 170px)*.5534))}

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>companions dev / 场景宝可梦测试页</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0d14;}
+  #stage{position:fixed;inset:0;}
+  #hud{position:fixed;left:10px;top:8px;z-index:20;font:12px/1.55 Consolas,monospace;color:#9fd;white-space:pre;pointer-events:none;}
+  #err{position:fixed;left:10px;bottom:10px;z-index:30;font:12px/1.5 Consolas,monospace;color:#f88;white-space:pre-wrap;max-width:70vw;}
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "../vendor/three/build/three.module.js",
+    "three/addons/": "../vendor/three/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud">boot…</div>
+<div id="err"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadGLTF, loadJSON } from '../src/assets.js';
+import { installCompanions } from '../src/companions/index.js';
+import { CompanionActor } from '../src/companions/actor.js';
+
+const hud = document.getElementById('hud');
+const errBox = document.getElementById('err');
+const fail = (e) => {
+  console.error(e);
+  errBox.textContent += (errBox.textContent ? '\n' : '') + (e && e.stack ? e.stack : e);
+};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('stage').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color().setRGB(.026, .048, .084);
+scene.fog = new THREE.Fog(new THREE.Color().setRGB(.026, .048, .084), 6, 36);
+scene.userData.dreamNoDepth = scene.userData.dreamNoDepth || new Set();
+
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(0, 1.95, 7.7);
+const target = new THREE.Vector3(0, 1.48, 0);
+camera.lookAt(target);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(target);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.enablePan = false;
+controls.rotateSpeed = 0.55;
+controls.zoomSpeed = 0.7;
+controls.minDistance = 4.2;
+controls.maxDistance = 12.5;
+controls.minPolarAngle = 0.55;
+controls.maxPolarAngle = 1.55;
+controls.minAzimuthAngle = -0.72;
+controls.maxAzimuthAngle = 0.72;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0x9fc4ff, 0x141020, 0.30));
+const key = new THREE.DirectionalLight(0xfff0dc, 1.75);
+key.position.set(-3.8, 5.8, 5.4);
+key.target.position.set(0, 1.4, 0);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -5.5; key.shadow.camera.right = 5.5;
+key.shadow.camera.top = 5.5; key.shadow.camera.bottom = -5.5;
+key.shadow.camera.near = 1; key.shadow.camera.far = 22;
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0x6fb6ff, 1.6);
+rim.position.set(3.6, 4.4, -4.4);
+scene.add(rim);
+const fill = new THREE.DirectionalLight(0xbcd0ff, 0.34);
+fill.position.set(3.8, 2.2, 3.8);
+scene.add(fill);
+
+const [gltf, A] = await Promise.all([
+  loadGLTF('../assets/scene/shop_v3.glb'),
+  loadJSON('../assets/scene/anchors.json'),
+]);
+const world = gltf.scene;
+scene.add(world);
+world.updateMatrixWorld(true);
+
+// ---- 装上场景宝可梦 ----
+const companions = installCompanions({
+  scene, camera, renderer, A, world, controls,
+  onProgress: (k) => { hud.textContent = 'loading companions ' + Math.round(k * 100) + '%'; },
+});
+window.__companions = companions;
+const loadResult = await companions.ready;
+hud.textContent = 'ready ' + JSON.stringify(loadResult);
+
+window.__app = { THREE, scene, camera, renderer, controls, companions, world, A };
+
+// ---- 调试辅助 ----
+window.__setView = ({ azimuth = 0, distance = 7.714, polar = 1.5098 }) => {
+  const r = distance;
+  camera.position.set(
+    target.x + r * Math.sin(polar) * Math.sin(azimuth),
+    target.y + r * Math.cos(polar),
+    target.z + r * Math.sin(polar) * Math.cos(azimuth)
+  );
+  camera.lookAt(target);
+  controls.update();
+  return camera.position.toArray().map(v => +v.toFixed(3));
+};
+
+// 暂停 / 恢复由 rAF 驱动的 update（截图时用 __step 精确控制模拟时间）
+window.__paused = false;
+window.__frames = 0;
+
+const BONE_NAMES = ['waist', 'Waist', 'origin', 'Origin', 'Hips', 'hips', 'Spine'];
+
+window.__state = () => ({
+  stats: { ...companions.stats },
+  actors: companions.actors.map(a => {
+    const rig = a.root.children[0].children[0];
+    const bone = BONE_NAMES.map(n => rig.getObjectByName(n)).find(Boolean);
+    return {
+      name: a.name,
+      kind: a.kind,
+      pos: a.root.position.toArray().map(v => +v.toFixed(3)),
+      yaw: +a.root.rotation.y.toFixed(3),
+      visible: a.root.visible,
+      hop: +a.root.children[0].position.y.toFixed(4),
+      pose: bone ? bone.getWorldPosition(new THREE.Vector3()).toArray().map(v => +v.toFixed(4)) : null,
+    };
+  }),
+  sparks: (() => {
+    const out = [];
+    scene.traverse(o => {
+      if (o.name === 'Intermittent circuit repair sparks') {
+        out.push({ visible: o.visible, opacity: +o.material.opacity.toFixed(3), drawCount: o.geometry.drawRange.count });
+      }
+    });
+    return out;
+  })(),
+  noDepth: scene.userData.dreamNoDepth ? scene.userData.dreamNoDepth.size : 0,
+  frames: window.__frames || 0,
+});
+
+// 每只精灵「身体重心」相对自身 root 的位置：用来验证步行动画没有整体漂移
+window.__centroids = () => companions.actors.map(a => {
+  const rig = a.root.children[0].children[0];
+  const p = new THREE.Vector3();
+  const acc = new THREE.Vector3();
+  let n = 0;
+  rig.traverse(o => {
+    if (o.isBone) { o.getWorldPosition(p); acc.add(p); n++; }
+  });
+  if (n) acc.divideScalar(n);
+  return {
+    name: a.name,
+    c: acc.sub(a.root.position).toArray().map(v => +v.toFixed(4)),
+  };
+});
+
+// 单独造一只精灵试某个动画片段（模型外观对比用）
+window.__testActor = null;
+window.__makeTestActor = async (id, clip, size = 0.5) => {
+  const g = await loadGLTF('../assets/companions/' + id + '.glb');
+  const actor = new CompanionActor(g, 'test-' + id, size, { floating: false, first: clip });
+  scene.add(actor.root);
+  actor.root.position.set(0, 0.02, 0);
+  window.__testActor = actor;
+  actor.play(clip, 0);
+  actor.update(0);
+  return { scale: actor.placement.scale.x, clips: actor.clips.map(c => c.name) };
+};
+
+// 精确推进模拟时间（不依赖真实帧率）
+window.__step = (seconds, step = 1 / 30) => {
+  for (let t = 0; t < seconds; t += step) {
+    companions.update(step);
+    if (window.__testActor) window.__testActor.update(step);
+  }
+  return companions.stats;
+};
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+const clock = new THREE.Clock();
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!window.__paused) companions.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+  window.__frames++;
+}
+tick();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>宝可梦扭蛋机</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23f3e8d4'/><path d='M2 16h28a14 14 0 0 1-28 0z' fill='%23d24a3d'/><circle cx='16' cy='16' r='5' fill='%23fff' stroke='%23222' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="./src/holo/holo-card.css">
+<link rel="stylesheet" href="./src/holo/card-view.css">
+<link rel="stylesheet" href="./src/pokedex/pokedex-pack.css">
+<style>
+  :root {
+    --cream: #f6ecd9; --paper: #fbf4e4; --coral: #d24a3d; --coral-deep: #a93429;
+    --brass: #d8a548; --brass-deep: #a8762f; --teal: #173f3f; --ink: #4a2f18;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+  /* 暗角 */
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 52%, rgba(40,18,6,.30) 100%); }
+
+  /* 加载 / 报错提示 */
+  #boot { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px;
+    align-items: center; justify-content: center; color: var(--cream);
+    font: 15px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #2a1c12; transition: opacity .5s; z-index: 50; }
+  #boot.hide { opacity: 0; pointer-events: none; }
+  #boot .bar { width: 240px; height: 4px; border-radius: 2px; background: #4a3526; overflow: hidden; }
+  #boot .bar i { display: block; height: 100%; width: 0; background: var(--brass); transition: width .2s; }
+  #err { position: fixed; left: 16px; bottom: 16px; right: 16px; max-height: 40vh; overflow: auto; display: none;
+    padding: 12px 14px; border-radius: 8px; background: rgba(120,20,20,.92); color: #ffe9e9;
+    font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; z-index: 60; }
+
+  /* ---------- 场景里的界面 ---------- */
+  #ui { position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; color: var(--ink); }
+  #ui .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%);
+    padding: 9px 22px; border-radius: 999px; background: rgba(42,26,14,.66); color: #ffeccd;
+    border: 1px solid rgba(216,165,72,.45); box-shadow: 0 6px 18px rgba(30,14,4,.28);
+    letter-spacing: .06em; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+  #ui .side-btn { position: absolute; right: 26px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 13px 20px;
+    border-radius: 16px; border: 1px solid rgba(168,118,47,.65);
+    background: linear-gradient(#fffaf0, #f1dfc0); color: var(--ink);
+    box-shadow: 0 8px 22px rgba(40,20,6,.28), inset 0 1px 0 rgba(255,255,255,.9); cursor: pointer; pointer-events: auto;
+    transition: transform .18s, box-shadow .18s; }
+  #ui .side-btn:hover { transform: translateY(-50%) scale(1.04); box-shadow: 0 12px 28px rgba(40,20,6,.34); }
+  #ui .side-btn b { font-size: 15px; letter-spacing: .14em; color: var(--coral-deep); }
+  #ui .side-btn span { font-size: 11px; opacity: .7; }
+  #ui .side-btn.back { right: auto; left: 26px; top: 70px; transform: none; padding: 8px 18px; border-radius: 999px; }
+  /* 左上角金币：马里奥那种金币 + 数字，旁边是去飞机大战赚金币的入口 */
+  #ui .coins { position: absolute; left: 22px; top: 18px; display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px 6px 9px; border-radius: 999px; pointer-events: auto;
+    background: rgba(16,20,34,.62); border: 1px solid rgba(216,165,72,.5);
+    box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+  #ui .coin-icon { display: block; width: 26px; height: 26px; }
+  #ui .coin-num { min-width: 1.1em; text-align: center; font-size: 18px; font-weight: 700;
+    line-height: 1; color: #ffeccd; letter-spacing: .04em; }
+  #ui .coins.short .coin-num { color: #ff9d8a; }
+  #ui .earn-btn { display: inline-block; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    text-decoration: none;
+    border: 1px solid rgba(168,118,47,.65); background: linear-gradient(#fffaf0, #f1dfc0);
+    color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em;
+    transition: transform .15s; }
+  #ui .earn-btn:hover { transform: scale(1.05); }
+  #ui .coins.shake { animation: coins-shake .42s; }
+  @keyframes coins-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+  #ui .mute-btn { position: absolute; left: 26px; bottom: 26px; width: 40px; height: 40px; padding: 0;
+    border-radius: 50%; border: 1px solid rgba(216,165,72,.5); background: rgba(16,20,34,.62);
+    color: #ffeccd; font-size: 17px; line-height: 1; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 4px 12px rgba(0,0,0,.35); transition: transform .15s, background .15s; }
+  #ui .mute-btn:hover { transform: scale(1.08); background: rgba(30,36,58,.8); }
+  #ui .side-btn.back:hover { transform: scale(1.04); }
+  #ui .collection { position: absolute; right: 24px; bottom: 124px; display: none;
+    align-items: center; gap: 8px; pointer-events: auto; }
+  /* 右下角的全图鉴入口：大师球建模（自带一个很小的 WebGL 画布）+ 它盖住整页的面板 */
+  .dex-ball { position: fixed; right: 14px; bottom: 10px; width: 96px; height: 96px; z-index: 21;
+    pointer-events: none; filter: drop-shadow(0 6px 12px rgba(0,0,0,.45)); }
+  .dex-ball canvas { display: block; width: 100%; height: 100%; }
+  .dex-ball-btn { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0;
+    border-radius: 50%; background: transparent; cursor: pointer; pointer-events: auto; }
+  .dex-ball-btn:focus-visible { outline: 2px solid rgba(255,236,205,.8); outline-offset: 2px; }
+  .dex-all-panel { position: fixed; inset: 0; z-index: 70; background: #0b0d14; }
+  .dex-all-bar { height: 40px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; background: #171a24; color: #ffeccd; font-size: 13px; letter-spacing: .1em;
+    border-bottom: 1px solid rgba(216,165,72,.35); }
+  .dex-all-close { width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    border: 1px solid rgba(216,165,72,.6); background: rgba(16,20,34,.85); color: #ffeccd;
+    font-size: 16px; line-height: 1; cursor: pointer; }
+  .dex-all-panel iframe { display: block; width: 100%; height: calc(100% - 40px); border: 0; }
+  .ballicon { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #2a221c; padding: 0;
+    cursor: pointer; position: relative; box-shadow: 0 3px 8px rgba(0,0,0,.25);
+    background: linear-gradient(#e0483c 0 46%, #2a221c 46% 54%, #f7f2e8 54% 100%); }
+  .ballicon::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px;
+    margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #fbf6ea; border: 2px solid #2a221c; }
+  .more { font-size: 12px; color: var(--ink); background: rgba(255,250,240,.9);
+    border: 1px solid rgba(168,118,47,.4); padding: 2px 8px; border-radius: 10px; }
+  #ui .toast { position: absolute; left: 50%; top: 15%; transform: translate(-50%, -8px);
+    padding: 10px 26px; border-radius: 14px; background: var(--paper); color: var(--coral-deep);
+    border: 1px solid rgba(216,165,72,.7); box-shadow: 0 10px 26px rgba(40,20,6,.28);
+    font-size: 16px; font-weight: 700; letter-spacing: .1em;
+    opacity: 0; transition: opacity .25s, transform .25s; }
+  #ui .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* 卡牌视图 / 图鉴的样式在 src/holo/*.css 和 src/pokedex/pokedex-pack.css 里 */
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="vignette"></div>
+<div id="ui"></div>
+<div id="boot"><div>正在装载扭蛋机…</div><div class="bar"><i></i></div></div>
+<div id="err"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

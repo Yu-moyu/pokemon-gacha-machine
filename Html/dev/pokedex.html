@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图鉴开发测试页</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='4' width='20' height='24' rx='4' fill='%23d24a3d'/><rect x='9' y='9' width='14' height='9' rx='2' fill='%23f6ecd9'/></svg>">
+<link rel="stylesheet" href="../src/holo/holo-card.css">
+<link rel="stylesheet" href="../src/pokedex/pokedex-pack.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at 32% 18%, #26314c 0%, #121722 52%, #05070b 100%); }
+  #stage { position: fixed; inset: 0; }
+  .hint { position: fixed; left: 50%; top: 22px; transform: translateX(-50%);
+    color: #e8dcc6; font: 13px/1.7 "Microsoft YaHei", sans-serif; letter-spacing: .06em;
+    background: rgba(20,14,8,.55); border: 1px solid rgba(216,165,72,.4);
+    padding: 7px 18px; border-radius: 999px; pointer-events: none; z-index: 60; }
+  /* 主工程里静音按钮的位置，这里放一个一模一样的按钮做占位 */
+  #mute { position: fixed; left: 26px; bottom: 26px; width: 40px; height: 40px; padding: 0;
+    border-radius: 50%; border: 1px solid rgba(216,165,72,.5); background: rgba(16,20,34,.62);
+    color: #ffeccd; font-size: 17px; line-height: 1; z-index: 40; }
+  /* 48x48 预留位：图鉴模型不许压到这里 */
+  #reserve { position: fixed; left: 26px; bottom: 26px; width: 48px; height: 48px; z-index: 39;
+    border: 1px dashed rgba(255,120,120,.6); border-radius: 8px; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "../vendor/three/build/three.module.js",
+    "three/addons/": "../vendor/three/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div class="hint">图鉴开发测试页 · 点左下角图鉴打开 · ← / → 翻页 · Esc 关闭</div>
+<div id="reserve" title="静音按钮预留位 48x48"></div>
+<button id="mute" type="button">&#128263;</button>
+<script type="module">
+import { installPokedex } from '../src/pokedex/index.js';
+
+const now = Date.now();
+const store = {
+  data: {
+    cards: [{ id: 'p001', at: now }, { id: 'p010', at: now }, { id: 'p030', at: now }],
+    collected: [
+      { id: 'p001', name: '皮卡丘', dex: 25, at: now },
+      { id: 'p010', name: '伊布', dex: 133, at: now },
+      { id: 'p030', name: '阿尔宙斯', dex: 493, at: now },
+    ],
+  },
+  save() {},
+};
+
+const manifest = await fetch('../assets/pokemon/manifest.json').then(r => r.json());
+
+const pokedex = await installPokedex({ store, manifest });
+window.__pokedex = pokedex;
+window.__pokedexLoaded = false;
+pokedex.ready.then(ok => { window.__pokedexLoaded = !!ok; });
+
+let last = performance.now();
+function tick() {
+  requestAnimationFrame(tick);
+  const t = performance.now();
+  const dt = Math.min((t - last) / 1000, 0.05);
+  last = t;
+  pokedex.update(dt);
+}
+tick();
+
+// 自动化测试用的钩子
+window.__pokedexTest = {
+  store,
+  manifest,
+  setCards(ids) {
+    store.data.cards = ids.map(id => ({ id, at: Date.now() }));
+    store.data.collected = ids.map(id => {
+      const m = manifest.find(x => x.id === id) || { id, name: id, dex: 0 };
+      return { id, name: m.name, dex: m.dex, at: Date.now() };
+    });
+    pokedex.notifyCardSaved();
+  },
+  clearCards() {
+    store.data.cards = [];
+    store.data.collected = [];
+    pokedex.notifyCardSaved();
+  },
+  state() {
+    const pack = pokedex.pack;
+    return {
+      open: pokedex.isOpen,
+      index: pack ? pack.selectedIndex : -1,
+      count: pack ? pack.store.cards.length : 0,
+      badge: document.querySelector('.dex-dock-badge')?.textContent,
+      fly: pack ? pack.fly : 0,
+      stats: { ...pokedex.stats },
+    };
+  },
+};
+</script>
+</body>
+</html>

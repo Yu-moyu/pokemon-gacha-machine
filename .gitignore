@@ -1,0 +1,26 @@
+# 依赖与缓存
+node_modules/
+__pycache__/
+*.pyc
+
+# 自测脚本产物与回归截图
+_verify/
+Html/tools/*.png
+*.log
+
+# 渲染预览图
+_art_preview/
+
+# Blender 自动备份（.blend 本身保留）
+*.blend1
+
+# 会话归档与文档归档（体积大且与代码无关）
+_archive/
+对话全文归档/
+session-archive.zip
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

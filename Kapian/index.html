@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>宝可梦 3D 视差卡牌</title>
+<link rel="stylesheet" href="./src/holo-card.css">
+<link rel="stylesheet" href="./src/pokedex-pack.css">
+<link rel="stylesheet" href="./src/page.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>宝可梦 3D 视差卡牌</h1>
+    <p>70 张卡牌（含 5 张闪光）· 点击任意卡牌进入可拖拽的 3D 视差视图</p>
+  </div>
+  <div class="toolbar">
+    <div class="filters" role="group" aria-label="筛选">
+      <button type="button" data-filter="all" class="on">全部 <b id="count-all">0</b></button>
+      <button type="button" data-filter="normal">普通 <b id="count-normal">0</b></button>
+      <button type="button" data-filter="shiny">闪光 <b id="count-shiny">0</b></button>
+    </div>
+    <button type="button" id="dex-open" class="dex-open">图鉴</button>
+    <input id="search" type="search" placeholder="搜索名称或编号" autocomplete="off">
+    <button type="button" id="music-toggle" class="music-toggle" aria-pressed="true" aria-label="关闭背景音乐" title="背景音乐：开">♪</button>
+    <span id="progress" class="progress"></span>
+  </div>
+</header>
+<main id="grid" class="grid"></main>
+<div id="viewer" class="viewer" hidden>
+  <div id="viewer-layer" class="viewer-layer"></div>
+  <div class="viewer-top">
+    <div class="viewer-title">
+      <span id="viewer-number"></span>
+      <h2 id="viewer-name"></h2>
+      <span id="viewer-badge" class="badge" hidden>闪光</span>
+    </div>
+    <button type="button" id="viewer-close" class="icon-button" aria-label="关闭">×</button>
+  </div>
+  <button type="button" id="viewer-prev" class="viewer-nav prev" aria-label="上一张卡牌">‹</button>
+  <button type="button" id="viewer-next" class="viewer-nav next" aria-label="下一张卡牌">›</button>
+  <p id="viewer-loading" class="viewer-loading" hidden>正在唤醒宝可梦…</p>
+  <p class="viewer-hint">按住卡牌拖拽或用方向键倾斜 · 滚轮缩放 · A / D 切换卡牌 · Esc 关闭</p>
+</div>
+<div id="preview-host" class="preview-host" aria-hidden="true"></div>
+<div id="dex-root"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
